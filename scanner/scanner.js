@@ -90,7 +90,7 @@ async function sendIFTTTAlert({ symbol, address, liquidity }) {
 // =========================
 // DASHBOARD WEBHOOK
 // =========================
-async function sendDashboardAlert({ symbol, address, source, blockNumber, txHash, liquidity }) {
+async function sendDashboardAlert({ symbol, address, source, blockNumber, txHash, liquidity, watchlisted = false }) {
   if (!SCANNER_WEBHOOK_URL) return;
 
   const payload = {
@@ -101,7 +101,7 @@ async function sendDashboardAlert({ symbol, address, source, blockNumber, txHash
     block_number: blockNumber ?? null,
     tx_hash: txHash ?? null,
     liquidity_usd: liquidity ?? null,
-    dexscreener_url: `https://dexscreener.com/avalanche/${address}`,
+    watchlisted,
   };
 
   const headers = SCANNER_SECRET ? { "x-scanner-secret": SCANNER_SECRET } : {};
@@ -188,17 +188,23 @@ async function checkContract(provider, address, source, blockNumber, txHash) {
 
   console.log(`[FOUND] ${symbol} | ${address} | ${source}`);
 
-  if (!TARGET_SYMBOLS.includes(symbol)) {
-    console.log(`[SKIP] ${symbol} not in watchlist`);
-    return;
-  }
+  const watchlisted = TARGET_SYMBOLS.includes(symbol);
 
   seenContracts.add(address);
   saveSeen(seenContracts);
 
   const liquidity = await getLiquidity(address);
 
-  await sendAlerts({ symbol, address, source, blockNumber, txHash, liquidity });
+  // Always post to dashboard — feed shows all deployments
+  await sendDashboardAlert({ symbol, address, source, blockNumber, txHash, liquidity, watchlisted });
+
+  // Discord + IFTTT only for watchlisted symbols
+  if (watchlisted) {
+    await Promise.all([
+      sendDiscordAlert({ symbol, address, source, blockNumber, txHash, liquidity }),
+      sendIFTTTAlert({ symbol, address, liquidity }),
+    ]);
+  }
 }
 
 // =========================
