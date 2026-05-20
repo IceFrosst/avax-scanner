@@ -1,0 +1,14 @@
+{
+  "name": "avax-token-scanner",
+  "version": "1.0.0",
+  "description": "Real-time Avalanche token launch scanner",
+  "main": "scanner.js",
+  "scripts": {
+    "start": "node scanner.js"
+  },
+  "dependencies": {
+    "axios": "^1.6.0",
+    "dotenv": "^16.0.0",
+    "ethers": "^6.0.0"
+  }
+}
